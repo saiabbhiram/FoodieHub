@@ -1,0 +1,88 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: foodiehub-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-foodiehub_root_secret}
+      MYSQL_DATABASE: ${DB_NAME:-foodiehub}
+      MYSQL_USER: ${DB_USER:-foodiehub_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-foodiehub_pass}
+    expose:
+      - "3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    networks:
+      - foodiehub-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: foodiehub-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 5000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-foodiehub}
+      DB_USER: ${DB_USER:-foodiehub_user}
+      DB_PASSWORD: ${DB_PASSWORD:-foodiehub_pass}
+      JWT_SECRET: ${JWT_SECRET:-change_me_use_at_least_32_characters_random_secret}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      TAX_RATE: ${TAX_RATE:-0.08}
+      DELIVERY_FEE: ${DELIVERY_FEE:-3.99}
+      FREE_DELIVERY_THRESHOLD: ${FREE_DELIVERY_THRESHOLD:-35.00}
+    expose:
+      - "5000"
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      - foodiehub-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: foodiehub-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    networks:
+      - foodiehub-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  mysql_data:
+  backend_uploads:
+
+networks:
+  foodiehub-net:
+    driver: bridge
