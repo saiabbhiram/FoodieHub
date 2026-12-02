@@ -104,20 +104,24 @@ pipeline {
             }
         }
 
-        stage('6. Docker Build') {
-            parallel {
-                stage('Build Backend Image') {
-                    steps {
-                        sh "docker build -t ${BACKEND_IMAGE}:${BUILD_NUMBER} -t ${BACKEND_IMAGE}:latest ./backend"
-                    }
-                }
-                stage('Build Frontend Image') {
-                    steps {
-                        sh "docker build -f frontend/Dockerfile -t ${FRONTEND_IMAGE}:${BUILD_NUMBER} -t ${FRONTEND_IMAGE}:latest ."
-                    }
+stage('6. Docker Build') {
+    parallel {
+        stage('Build Backend Image') {
+            steps {
+                dir('.') {
+                    sh "docker build -t ${BACKEND_IMAGE}:${env.BUILD_NUMBER} -t ${BACKEND_IMAGE}:latest ./backend"
                 }
             }
         }
+        stage('Build Frontend Image') {
+            steps {
+                dir('.') {
+                    sh "docker build -t ${FRONTEND_IMAGE}:${env.BUILD_NUMBER} -t ${FRONTEND_IMAGE}:latest ./frontend"
+                }
+            }
+        }
+    }
+}
 
         stage('7. Docker Hub Push') {
             steps {
