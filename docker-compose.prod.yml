@@ -1,8 +1,12 @@
 services:
   backend:
-    build: null
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     image: ${DOCKERHUB_USERNAME}/foodiehub-backend:${IMAGE_TAG:-latest}
 
   frontend:
-    build: null
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     image: ${DOCKERHUB_USERNAME}/foodiehub-frontend:${IMAGE_TAG:-latest}
